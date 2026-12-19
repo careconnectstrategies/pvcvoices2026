@@ -14,8 +14,15 @@ export default function HomePage() {
               Low burden doesn&apos;t mean <span className={styles.hl}>low suffering.</span>
             </h1>
             <p className={styles.lede}>
-              For everyone who feels every single premature beat — and has
-              been told the numbers are too low to matter. PVC Voices offers
+              <strong>Premature ventricular contractions (PVCs)</strong> are
+              extra, early heartbeats that start in the heart&apos;s lower
+              chambers. They can feel like a skipped heartbeat, a flutter, or
+              a hard thump in your chest.{" "}
+              <Link href="/about#what">What are PVCs?</Link>
+            </p>
+            <p className={styles.lede}>
+              PVC Voices is for everyone who feels those extra heartbeats and
+              has been told their PVC count is too low to matter. We offer
               clear education, a real community, and a push for care that
               listens to symptoms, not just counts.
             </p>
@@ -65,7 +72,7 @@ export default function HomePage() {
             <b>Education</b> in plain language
           </span>
           <span>
-            <b>Stories</b> from people who feel every beat
+            <b>Stories</b> from people who feel every extra heartbeat
           </span>
           <span>
             <b>Advocacy</b> for modern treatment criteria

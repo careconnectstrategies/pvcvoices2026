@@ -469,3 +469,15 @@
     flex-wrap: wrap;
   }
 }
+
+.lede + .lede {
+  margin-top: 12px;
+}
+.lede a {
+  color: var(--sky);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.lede strong {
+  color: var(--navy);
+}
