@@ -37,6 +37,9 @@ type ContactAlert = {
   message: string;
 };
 
+/** Replies to every site email go here unless an email says otherwise. */
+const SUPPORT_EMAIL = "support@pvcvoices.org";
+
 function esc(s: string) {
   return s
     .replace(/&/g, "&amp;")
@@ -112,7 +115,7 @@ async function sendEmail(email: {
         subject: email.subject,
         text: email.text,
         html: email.html,
-        ...(email.replyTo ? { reply_to: email.replyTo } : {}),
+        reply_to: email.replyTo || SUPPORT_EMAIL,
       }),
     });
     if (!res.ok) {
@@ -298,7 +301,6 @@ export type LetterRequest = {
 type OrgKey = "hrs" | "acc" | "aha";
 type OrgResult = "sent" | "failed" | "opted-out";
 
-const SUPPORT_EMAIL = "support@pvcvoices.org";
 const LETTER_SENDER = `"Raymond Dettinger, PVC Voices" <patient.advocacy@mail.pvcvoices.org>`;
 const LETTER_SUBJECT = "Request for PVC Patient Advocacy Lead";
 const ALERT_RECIPIENTS = ["raymond.dettinger@comcast.net", SUPPORT_EMAIL];
@@ -428,7 +430,7 @@ export async function sendLetterRequestEmails(r: LetterRequest): Promise<void> {
     `WHO SENT IT:`,
     ...details.map(([k, v]) => `  ${k}: ${v}`),
     ``,
-    `Replies from the organizations will come to ${SUPPORT_EMAIL}. Reply to this alert to reach ${r.fullName}.`,
+    `Replies from the organizations will come to ${SUPPORT_EMAIL}. To reach ${r.fullName}, email ${r.email}.`,
     ...(sample ? [``, `----- the letter as sent to ${ORGS[chosen[0]].short} -----`, sample] : []),
   ].join("\n");
 
@@ -450,7 +452,7 @@ export async function sendLetterRequestEmails(r: LetterRequest): Promise<void> {
       <div style="background:#EAF2F9;border-radius:8px;padding:12px 16px">
         ${details.map(([k, v]) => `<p style="margin:0 0 6px;white-space:pre-wrap"><strong>${esc(k)}:</strong> ${esc(v)}</p>`).join("")}
       </div>
-      <p style="font-size:13px;color:#41546A">Replies from the organizations will come to ${esc(SUPPORT_EMAIL)}. Reply to this alert to reach ${esc(r.fullName)}.</p>
+      <p style="font-size:13px;color:#41546A">Replies from the organizations will come to ${esc(SUPPORT_EMAIL)}. To reach ${esc(r.fullName)}, email <a href="mailto:${esc(r.email)}" style="color:#3E7CB1">${esc(r.email)}</a>.</p>
       ${
         sample
           ? `<p style="margin:20px 0 6px"><strong>The letter as sent to ${esc(ORGS[chosen[0]].short)}:</strong></p>
@@ -464,7 +466,6 @@ export async function sendLetterRequestEmails(r: LetterRequest): Promise<void> {
     subject: `${anyFailed ? "ACTION NEEDED — " : ""}PVC Voices sent an advocacy email for ${r.fullName}`,
     html,
     text,
-    replyTo: r.email,
   });
 }
 

@@ -19,6 +19,8 @@ const STATIC_ROUTES = [
   "/treatment-technology/emerging-technology",
   "/treatment-technology/industry-technology-partners",
   "/treatment-technology/safety-evidence",
+  "/privacy",
+  "/terms",
 ];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

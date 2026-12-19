@@ -1123,3 +1123,114 @@ summary:focus-visible {
     grid-template-columns: 1fr;
   }
 }
+
+/* ===== LEGAL PAGES (Privacy, Terms) ===== */
+.legal > p,
+.legal li {
+  color: var(--slate);
+  max-width: 70ch;
+}
+.legal > p {
+  margin-bottom: 16px;
+}
+.legal h2 {
+  font-family: var(--font-fraunces);
+  font-weight: 650;
+  font-size: 1.35rem;
+  color: var(--navy);
+  margin: 34px 0 10px;
+  scroll-margin-top: 90px;
+}
+.legal ul {
+  margin: 0 0 16px 1.2em;
+}
+.legal li {
+  margin-bottom: 8px;
+}
+.legal a {
+  color: var(--sky);
+  font-weight: 700;
+}
+.legal strong {
+  color: var(--ink);
+}
+
+/* ===== FOOTER: extra disclaimers and legal links ===== */
+.disclaimer-more {
+  margin-top: 10px;
+  font-size: 0.8rem;
+  line-height: 1.6;
+  color: #9fb4cd;
+  max-width: 74em;
+}
+footer.site-footer .disclaimer-more a {
+  color: #cfe0f0;
+  text-decoration: underline;
+}
+.foot-legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(159, 180, 205, 0.25);
+  font-size: 0.82rem;
+}
+.link-button {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: #9fb4cd;
+  cursor: pointer;
+}
+.link-button:hover {
+  color: var(--white);
+}
+.link-button:focus-visible {
+  outline: 3px solid var(--amber);
+  outline-offset: 2px;
+}
+
+/* ===== COOKIE BANNER ===== */
+.cookie-banner {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  z-index: 1000;
+  max-width: 880px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  background: var(--white);
+  border: 1px solid var(--hairline);
+  border-radius: 18px;
+  padding: 18px 22px;
+  box-shadow: 0 18px 40px rgba(20, 53, 95, 0.18);
+}
+.cookie-banner p {
+  margin: 0;
+  color: var(--slate);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.cookie-banner a {
+  color: var(--sky);
+  font-weight: 800;
+}
+.cookie-actions {
+  display: flex;
+  gap: 10px;
+  flex-shrink: 0;
+}
+@media (max-width: 640px) {
+  .cookie-banner {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .cookie-actions .btn {
+    flex: 1;
+  }
+}

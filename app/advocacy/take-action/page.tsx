@@ -52,7 +52,7 @@ export default function TakeActionPage() {
       <SubNav label="Advocacy section pages" items={ADVOCACY_LINKS} current="/advocacy/take-action" />
 
       <main>
-        <div className="wrap">
+        <div className="wrap" style={{ paddingTop: 52, paddingBottom: 76 }}>
           <article>
             <section id="framing">
               <span className="kicker">Why this matters</span>
@@ -232,7 +232,7 @@ export default function TakeActionPage() {
             <Link className="next-card" href="/contact#send-for-me">
               <span className="lbl">Prefer not to DIY?</span>
               <h4>Send a Letter on My Behalf</h4>
-              <p>Give us your details and we&apos;ll email the letter to HRS, ACC, and AHA for you.</p>
+              <p>Members can have PVC Voices email the letter to HRS, ACC, and AHA for them.</p>
             </Link>
           </div>
         </div>

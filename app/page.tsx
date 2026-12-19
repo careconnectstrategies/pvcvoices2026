@@ -74,6 +74,39 @@ export default function HomePage() {
       </div>
 
       <main>
+        <section className={styles.advocate} aria-labelledby="advocate-h">
+          <div className="wrap">
+            <div className={styles.advocateCard}>
+              <div className={styles.advocateIcon} aria-hidden="true">
+                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="m3 11 18-5v12L3 14v-3z" />
+                  <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" />
+                </svg>
+              </div>
+              <div className={styles.advocateText}>
+                <span className="kicker rose">Take action</span>
+                <h2 id="advocate-h">Advocate for improved PVC treatment</h2>
+                <p>
+                  The groups that write PVC treatment guidelines rarely hear
+                  from patients. Ask the Heart Rhythm Society, American
+                  College of Cardiology, and American Heart Association to
+                  weigh symptom burden alongside PVC count. It takes about
+                  two minutes, and members can have us send the letter for
+                  them.
+                </p>
+              </div>
+              <div className={styles.advocateActions}>
+                <Link className="btn btn-rose" href="/contact#send-for-me">
+                  Send an advocacy email
+                </Link>
+                <Link className="btn btn-soft" href="/advocacy/take-action">
+                  See how to take action
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <section className={styles.intro} aria-labelledby="intro-h">
           <div className={`wrap ${styles.introGrid}`}>
             <div className={styles.introPhoto}>

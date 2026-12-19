@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CookieSettingsLink } from "./CookieBanner";
 
 export default function Footer() {
   return (
@@ -44,10 +45,27 @@ export default function Footer() {
           or treatment. Always consult your physician or a qualified
           electrophysiologist about your specific condition. Never
           disregard professional medical advice because of something you
-          read here. User-submitted stories and replies reflect personal
-          opinions and individual experiences only, are not verified, and
-          are governed by our Terms of Use and Privacy Policy.
+          read here. <strong>If you think you are having a medical
+          emergency, call 911 or your local emergency number.</strong>
         </p>
+        <p className="disclaimer-more">
+          User-submitted stories and replies reflect personal opinions and
+          individual experiences only and are not verified. PVC Voices is
+          independent and is not affiliated with or endorsed by the Heart
+          Rhythm Society, the American College of Cardiology, the American
+          Heart Association, or any company or clinic mentioned on this
+          site. Links to outside sites are provided for information and are
+          not endorsements. Use of this site is governed by our{" "}
+          <Link href="/terms">Terms and Conditions</Link> and{" "}
+          <Link href="/privacy">Privacy Policy</Link>.
+        </p>
+        <div className="foot-legal">
+          <span>© {new Date().getFullYear()} PVC Voices</span>
+          <Link href="/privacy">Privacy Policy</Link>
+          <Link href="/terms">Terms and Conditions</Link>
+          <CookieSettingsLink />
+          <a href="mailto:support@pvcvoices.org">support@pvcvoices.org</a>
+        </div>
       </div>
     </footer>
   );
