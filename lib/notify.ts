@@ -64,16 +64,39 @@ async function sendOwnerEmail(email: {
   text: string;
   html: string;
   replyTo?: string;
-  /** Overrides ALERT_EMAIL for this one email. */
+  /** Overrides ALERT_EMAIL for this one email (comma-separate for several). */
   to?: string;
-}): Promise<void> {
-  const apiKey = process.env.RESEND_API_KEY;
+}): Promise<boolean> {
   const to = email.to || process.env.ALERT_EMAIL || process.env.STORY_ALERT_EMAIL;
-  if (!apiKey || !to) {
-    console.warn("Alert skipped: RESEND_API_KEY or ALERT_EMAIL not set.");
-    return;
+  if (!to) {
+    console.warn("Alert skipped: ALERT_EMAIL not set.");
+    return false;
   }
-  const from = process.env.RESEND_FROM || "PVC Voices <onboarding@resend.dev>";
+  return sendEmail({
+    from: process.env.RESEND_FROM || "PVC Voices <onboarding@resend.dev>",
+    to: to.split(",").map((s) => s.trim()).filter(Boolean),
+    subject: email.subject,
+    text: email.text,
+    html: email.html,
+    replyTo: email.replyTo,
+  });
+}
+
+/** Sends one email through Resend. Never throws; returns whether Resend accepted it. */
+async function sendEmail(email: {
+  from: string;
+  to: string[];
+  cc?: string[];
+  replyTo?: string;
+  subject: string;
+  text: string;
+  html: string;
+}): Promise<boolean> {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) {
+    console.warn("Email skipped: RESEND_API_KEY not set.");
+    return false;
+  }
 
   try {
     const res = await fetch("https://api.resend.com/emails", {
@@ -83,8 +106,9 @@ async function sendOwnerEmail(email: {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        from,
-        to: to.split(",").map((s) => s.trim()).filter(Boolean),
+        from: email.from,
+        to: email.to,
+        ...(email.cc?.length ? { cc: email.cc } : {}),
         subject: email.subject,
         text: email.text,
         html: email.html,
@@ -92,10 +116,13 @@ async function sendOwnerEmail(email: {
       }),
     });
     if (!res.ok) {
-      console.error("Alert failed:", res.status, await res.text());
+      console.error("Email failed:", res.status, await res.text());
+      return false;
     }
+    return true;
   } catch (err) {
-    console.error("Alert error:", err);
+    console.error("Email error:", err);
+    return false;
   }
 }
 
@@ -258,7 +285,7 @@ export async function sendContactAlert(c: ContactAlert): Promise<void> {
   });
 }
 
-type LetterRequestAlert = {
+export type LetterRequest = {
   fullName: string;
   email: string;
   city: string;
@@ -268,36 +295,41 @@ type LetterRequestAlert = {
   aha: boolean;
 };
 
-const LETTER_FROM = "support@pvcvoices.org";
+type OrgKey = "hrs" | "acc" | "aha";
+type OrgResult = "sent" | "failed" | "opted-out";
 
-const LETTER_RECIPIENTS = {
-  aha: { label: "American Heart Association (AHA)", email: "inquiries@heart.org" },
-  hrs: { label: "Heart Rhythm Society (HRS)", email: "info@hrsonline.org" },
-  acc: { label: "American College of Cardiology (ACC)", email: "membercare@my.acc.org" },
-} as const;
+const SUPPORT_EMAIL = "support@pvcvoices.org";
+const LETTER_SENDER = `"Raymond Dettinger, PVC Voices" <patient.advocacy@mail.pvcvoices.org>`;
+const LETTER_SUBJECT = "Request for PVC Patient Advocacy Lead";
+const ALERT_RECIPIENTS = ["raymond.dettinger@comcast.net", SUPPORT_EMAIL];
+
+const ORGS: Record<OrgKey, { name: string; short: string; email: string }> = {
+  hrs: { name: "Heart Rhythm Society", short: "HRS", email: "info@hrsonline.org" },
+  acc: { name: "American College of Cardiology", short: "ACC", email: "membercare@my.acc.org" },
+  aha: { name: "American Heart Association", short: "AHA", email: "inquiries@heart.org" },
+};
+const ORG_ORDER: OrgKey[] = ["hrs", "acc", "aha"];
 
 /**
- * Emails the site owner a ready-to-send letter for a letter request:
- * recipient addresses and the requester's email (for CC) at the top,
- * then the subject and letter body filled in from the form.
+ * Organizations that asked not to receive these letters. Set in Vercel as
+ * LETTER_OPT_OUT, comma-separated, e.g. "aha" or "aha,acc".
  */
-export async function sendLetterRequestAlert(r: LetterRequestAlert): Promise<void> {
-  const chosen = (["hrs", "acc", "aha"] as const)
-    .filter((k) => r[k])
-    .map((k) => LETTER_RECIPIENTS[k]);
+function optedOut(key: OrgKey): boolean {
+  return (process.env.LETTER_OPT_OUT || "")
+    .toLowerCase()
+    .split(",")
+    .map((s) => s.trim())
+    .includes(key);
+}
 
-  const toLine = chosen.map((c) => c.email).join(", ") || "(no organization selected)";
-  const orgList = chosen.map((c) => c.label).join("; ") || "(none selected)";
-  const subject = "PVC-related Consumer Request";
-
-  const letter = [
-    `Dear Colleagues,`,
+function buildLetter(r: LetterRequest, key: OrgKey): string {
+  const org = ORGS[key];
+  return [
+    `Dear Patient Advocacy Lead,`,
     ``,
-    `I'm sending this email on behalf of:`,
-    r.fullName,
-    `who has given PVC Voices permission to send it, and who is copied on this email at ${r.email}.`,
+    `I'm writing to the ${org.name} on behalf of ${r.fullName} of ${r.city}, who asked PVC Voices to send this email, gave us permission to do so, and is copied on it.`,
     ``,
-    ...(r.note ? [`They have added the following comments:`, r.note, ``] : []),
+    ...(r.note ? [`${r.fullName} added the following comments:`, r.note, ``] : []),
     `We are both asking that you consider how premature ventricular contractions (PVCs) are evaluated, discussed, and treated, and in particular that symptom burden carry as much weight as PVC count.`,
     ``,
     `Too often, a patient with a "low" PVC burden is told that nothing needs to be done. But low burden does not mean low suffering. Many people with relatively few PVCs live with palpitations, fatigue, chest discomfort, anxiety, and limits on work, exercise, and family life. How a patient feels should be part of the conversation about care, not an afterthought to a percentage on a monitor.`,
@@ -307,97 +339,132 @@ export async function sendLetterRequestAlert(r: LetterRequestAlert): Promise<voi
     `  2. Reflect this in your clinical guidance, patient education, and professional training.`,
     `  3. Make sure patients are heard, and that effective treatment options, including ablation where appropriate, are discussed with them.`,
     ``,
+    `If this message would be better handled by a colleague, such as the staff liaison to your clinical guidelines committee, we would be grateful if you would forward it to them.`,
+    ``,
     `Thank you for your time and for your work on behalf of heart rhythm patients. We would welcome a response.`,
     ``,
-    `Signed,`,
+    `Sincerely,`,
     `Raymond Dettinger`,
     `PVC Voices Advocate`,
-    `Email: ${LETTER_FROM}`,
+    `${SUPPORT_EMAIL}  |  pvcvoices.org`,
   ].join("\n");
+}
+
+function buildDisclaimer(r: LetterRequest, key: OrgKey): string {
+  const org = ORGS[key];
+  return [
+    `About this message: This is not a marketing or promotional email. It is a one-time message sent at the request of ${r.fullName}, a patient advocate who completed a form on pvcvoices.org and gave PVC Voices permission to email the ${org.name} on their behalf. They are copied on this message.`,
+    ``,
+    `PVC Voices is a patient advocacy community for people living with premature ventricular contractions. We do not sell products or services, and your address has not been added to any mailing list.`,
+    ``,
+    `Replies to this email go to ${SUPPORT_EMAIL}, which is monitored by a person. If your organization would prefer not to receive patient letters sent through PVC Voices, reply with "Please stop" and we will stop sending them to this address.`,
+  ].join("\n");
+}
+
+async function sendLetterToOrg(r: LetterRequest, key: OrgKey): Promise<OrgResult> {
+  if (optedOut(key)) return "opted-out";
+
+  const letter = buildLetter(r, key);
+  const disclaimer = buildDisclaimer(r, key);
+
+  const text = [letter, ``, `----------`, disclaimer].join("\n");
+  const html = `
+    <div style="font-family:Arial,sans-serif;max-width:640px;color:#22303F;line-height:1.55">
+      <div style="white-space:pre-wrap">${esc(letter)}</div>
+      <hr style="border:none;border-top:1px solid #D5E3F0;margin:28px 0 14px">
+      <div style="white-space:pre-wrap;font-size:12px;color:#6B7A8C">${esc(disclaimer)}</div>
+    </div>`;
+
+  const ok = await sendEmail({
+    from: LETTER_SENDER,
+    to: [ORGS[key].email],
+    cc: [r.email],
+    replyTo: SUPPORT_EMAIL,
+    subject: LETTER_SUBJECT,
+    text,
+    html,
+  });
+  return ok ? "sent" : "failed";
+}
+
+const RESULT_LABEL: Record<OrgResult, string> = {
+  sent: "Sent",
+  failed: "FAILED — not delivered; please send it by hand",
+  "opted-out": "Skipped — this organization asked not to receive these",
+};
+
+/**
+ * Handles a letter request: emails each organization the person checked
+ * (one email per organization, CC'ing the person), then tells Ray and
+ * support@pvcvoices.org what was sent.
+ */
+export async function sendLetterRequestEmails(r: LetterRequest): Promise<void> {
+  const chosen = ORG_ORDER.filter((k) => r[k]);
+  const results = await Promise.all(chosen.map((k) => sendLetterToOrg(r, k)));
+
+  const outcome = chosen.map(
+    (k, i) => [`${ORGS[k].name} (${ORGS[k].email})`, RESULT_LABEL[results[i]]] as const
+  );
+
+  const details: [string, string][] = [
+    ["Name", r.fullName],
+    ["Email (CC'd)", r.email],
+    ["City", r.city],
+    ...(r.note ? ([["Their comments", r.note]] as [string, string][]) : []),
+  ];
+
+  const anyFailed = results.includes("failed");
+  const intro = `PVC Voices just sent an advocacy email on behalf of someone who filled out the form on the website.`;
+  const sample = chosen.length ? buildLetter(r, chosen[0]) : "";
 
   const text = [
-    `NEW LETTER REQUEST — ready to send`,
+    `Hi Ray and Paige,`,
     ``,
-    `FROM: ${LETTER_FROM}`,
-    `TO: ${toLine}`,
-    `CC: ${r.email}`,
-    `Organizations selected: ${orgList}`,
+    intro,
     ``,
-    `SUBJECT: ${subject}`,
+    `SENT TO:`,
+    ...(outcome.length ? outcome.map(([o, s]) => `  ${o}: ${s}`) : [`  (no organization was selected, so nothing was sent)`]),
     ``,
-    `----- copy from here -----`,
-    letter,
-    `----- end of letter -----`,
+    `WHO SENT IT:`,
+    ...details.map(([k, v]) => `  ${k}: ${v}`),
+    ``,
+    `Replies from the organizations will come to ${SUPPORT_EMAIL}. Reply to this alert to reach ${r.fullName}.`,
+    ...(sample ? [``, `----- the letter as sent to ${ORGS[chosen[0]].short} -----`, sample] : []),
   ].join("\n");
 
   const html = `
     <div style="font-family:Arial,sans-serif;max-width:640px;color:#22303F">
-      <p style="color:#41546A;margin:0 0 12px">New <strong>letter request</strong> — ready to send.</p>
-      <div style="background:#EAF2F9;border-radius:8px;padding:14px 16px;margin-bottom:16px">
-        <p style="margin:0 0 6px"><strong>FROM:</strong> ${esc(LETTER_FROM)}</p>
-        <p style="margin:0 0 6px"><strong>TO:</strong> ${esc(toLine)}</p>
-        <p style="margin:0 0 6px"><strong>CC:</strong> ${esc(r.email)}</p>
-        <p style="margin:0"><strong>Organizations selected:</strong> ${esc(orgList)}</p>
+      <p>Hi Ray and Paige,</p>
+      <p>${esc(intro)}</p>
+      <p style="margin:16px 0 6px"><strong>Sent to:</strong></p>
+      <div style="background:#EAF2F9;border-radius:8px;padding:12px 16px">
+        ${
+          outcome.length
+            ? outcome
+                .map(([o, s]) => `<p style="margin:0 0 6px">${esc(o)}: <strong style="color:${s === "Sent" ? "#2E7D4F" : "#CE4B59"}">${esc(s)}</strong></p>`)
+                .join("")
+            : `<p style="margin:0">(No organization was selected, so nothing was sent.)</p>`
+        }
       </div>
-      <p style="margin:0 0 4px"><strong>SUBJECT:</strong> ${esc(subject)}</p>
-      <div style="white-space:pre-wrap;border:1px solid #D5E3F0;border-radius:8px;padding:16px 18px;line-height:1.55">${esc(letter)}</div>
-      <p style="font-size:13px;color:#41546A">Copy the letter into a new email, add the CC address above, and send.</p>
+      <p style="margin:16px 0 6px"><strong>Who sent it:</strong></p>
+      <div style="background:#EAF2F9;border-radius:8px;padding:12px 16px">
+        ${details.map(([k, v]) => `<p style="margin:0 0 6px;white-space:pre-wrap"><strong>${esc(k)}:</strong> ${esc(v)}</p>`).join("")}
+      </div>
+      <p style="font-size:13px;color:#41546A">Replies from the organizations will come to ${esc(SUPPORT_EMAIL)}. Reply to this alert to reach ${esc(r.fullName)}.</p>
+      ${
+        sample
+          ? `<p style="margin:20px 0 6px"><strong>The letter as sent to ${esc(ORGS[chosen[0]].short)}:</strong></p>
+             <div style="white-space:pre-wrap;border:1px solid #D5E3F0;border-radius:8px;padding:14px 16px;font-size:14px;line-height:1.5">${esc(sample)}</div>`
+          : ""
+      }
     </div>`;
 
   await sendOwnerEmail({
-    subject: `Letter request: ${r.fullName} (${r.city})`,
+    to: ALERT_RECIPIENTS.join(","),
+    subject: `${anyFailed ? "ACTION NEEDED — " : ""}PVC Voices sent an advocacy email for ${r.fullName}`,
     html,
     text,
-  });
-}
-
-const RAY_EMAIL = "raymond.dettinger@comcast.net";
-
-/**
- * Lets Ray know a letter request came in, so he can check that Paige
- * forwards it from support@pvcvoices.org. Sent alongside, not instead of,
- * the ready-to-send letter that goes to ALERT_EMAIL.
- */
-export async function sendLetterRequestRayAlert(r: LetterRequestAlert): Promise<void> {
-  const orgList =
-    (["hrs", "acc", "aha"] as const)
-      .filter((k) => r[k])
-      .map((k) => LETTER_RECIPIENTS[k].label)
-      .join("; ") || "(none selected)";
-
-  const details: [string, string][] = [
-    ["Name", r.fullName],
-    ["Email", r.email],
-    ["City", r.city],
-    ["Send to", orgList],
-    ...(r.note ? ([["Their comments", r.note]] as [string, string][]) : []),
-  ];
-
-  const intro =
-    "someone just submitted the form on the PVC Voices website requesting to send an advocacy email. " +
-    `Check with her to make sure she forwards it using the email address ${LETTER_FROM}.`;
-
-  const text = [
-    `Hi Ray, ${intro} Here's who sent it:`,
-    ``,
-    ...details.map(([k, v]) => `${k}: ${v}`),
-  ].join("\n");
-
-  const html = `
-    <div style="font-family:Arial,sans-serif;max-width:620px;color:#22303F">
-      <p>Hi Ray, ${esc(intro)} Here's who sent it:</p>
-      <div style="background:#EAF2F9;border-radius:8px;padding:14px 16px">
-        ${details
-          .map(([k, v]) => `<p style="margin:0 0 6px;white-space:pre-wrap"><strong>${esc(k)}:</strong> ${esc(v)}</p>`)
-          .join("")}
-      </div>
-    </div>`;
-
-  await sendOwnerEmail({
-    to: RAY_EMAIL,
-    subject: "Paige just received a PVC email request",
-    html,
-    text,
+    replyTo: r.email,
   });
 }
 

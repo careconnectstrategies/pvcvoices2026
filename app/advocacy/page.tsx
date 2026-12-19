@@ -126,7 +126,7 @@ export default function AdvocacyPage() {
               <Link className="next-card" href="/contact">
                 <span className="lbl">Prefer not to DIY?</span>
                 <h4>Contact Us</h4>
-                <p>Have our site manager send your advocacy letter on your behalf.</p>
+                <p>Members can have PVC Voices email the advocacy letter on their behalf.</p>
               </Link>
               <Link className="next-card" href="/resources">
                 <span className="lbl">Read further</span>

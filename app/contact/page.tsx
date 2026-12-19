@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import PageHero from "@/components/PageHero";
 import ContactForm from "@/components/ContactForm";
 import LetterRequestForm from "@/components/LetterRequestForm";
+import { createClient } from "@/lib/supabase/server";
+import { getLetterHistory } from "@/lib/letters";
 
 export const metadata: Metadata = {
   title: "Contact",
@@ -10,7 +12,34 @@ export const metadata: Metadata = {
     "Contact PVC Voices with questions or feedback, nominate an electrophysiologist, or send a letter to medical societies about PVC treatment guidelines.",
 };
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  let member: {
+    email: string;
+    defaultName: string;
+    defaultCity: string;
+    nextAvailable: Awaited<ReturnType<typeof getLetterHistory>>["nextAvailable"];
+  } | null = null;
+
+  if (user?.email) {
+    const [{ data: profile }, { nextAvailable }] = await Promise.all([
+      supabase.from("profiles").select("first_name, city").eq("id", user.id).single(),
+      getLetterHistory(supabase, user.id),
+    ]);
+    member = {
+      email: user.email,
+      defaultName: profile?.first_name || "",
+      defaultCity: profile?.city || "",
+      nextAvailable,
+    };
+  }
+
+  const loginNext = encodeURIComponent("/contact#send-for-me");
+
   return (
     <>
       <PageHero current="Contact" kicker="Get in touch" title="Contact us">
@@ -46,26 +75,46 @@ export default function ContactPage() {
             <div className="rule" aria-hidden="true"></div>
             <p className="lead">
               Prefer not to send the advocacy letter yourself? Fill in
-              your details below, and our site manager will personally
-              email the advocacy letter to HRS, ACC, and AHA on your
-              behalf — from our official PVC Voices email address, sent as
-              you, and copying you on the email so you have a record.
+              your details below, and PVC Voices will email the advocacy
+              letter to the organizations you choose (HRS, ACC, and AHA)
+              on your behalf, copying you so you have a record.
             </p>
 
             <div className="callout amber">
               <strong>How this works:</strong> we use the same template
               letter shown on our{" "}
               <Link href="/advocacy/take-action">Take Action</Link> page,
-              filled in with the details you provide here. Our site
-              manager sends it from the PVC Voices email address, states
-              clearly in the email that it&apos;s being sent on your
-              behalf, and CCs you at the email address you provide below.
-              Requests are handled manually, so please allow a few days —
-              this isn&apos;t automatic or instant. We are not currently
-              sending physical letters through this form.
+              filled in with the details you provide here. A separate
+              email goes to each organization you choose, from the PVC
+              Voices advocacy address. It states clearly that it&apos;s
+              being sent on your behalf and CCs the email address on your
+              account. It&apos;s sent right away. This service is for
+              registered members, and you can email each organization once
+              every 30 days. We are not currently sending physical letters
+              through this form.
             </div>
 
-            <LetterRequestForm />
+            {member ? (
+              <LetterRequestForm {...member} />
+            ) : (
+              <div className="form-card accent">
+                <p style={{ marginTop: 0, fontWeight: 800, color: "var(--navy)" }}>
+                  Please log in to send an advocacy email.
+                </p>
+                <p>
+                  This service is for registered PVC Voices members, so each
+                  email can be tied to a real person. Joining is free.
+                </p>
+                <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+                  <Link className="btn btn-amber" href={`/login?next=${loginNext}`}>
+                    Log in
+                  </Link>
+                  <Link className="btn btn-primary" href={`/register?next=${loginNext}`}>
+                    Sign up
+                  </Link>
+                </div>
+              </div>
+            )}
           </section>
 
           <section id="other">

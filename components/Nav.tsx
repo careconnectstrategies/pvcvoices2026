@@ -68,10 +68,12 @@ export default function Nav() {
           {!loading && user && (
             <>
               <span className={styles.accountChip}>
-                <span className={styles.accountAvatar}>
-                  {firstName.charAt(0).toUpperCase()}
-                </span>
-                <span>Hi, {firstName}</span>
+                <Link href="/profile" title="My profile" style={{ display: "inline-flex", alignItems: "center", gap: "inherit", color: "inherit", textDecoration: "none" }}>
+                  <span className={styles.accountAvatar}>
+                    {firstName.charAt(0).toUpperCase()}
+                  </span>
+                  <span>Hi, {firstName}</span>
+                </Link>
                 <button onClick={() => signOut()}>Log out</button>
               </span>
               <Link className={styles.navCta} href="/patient-stories#submit">

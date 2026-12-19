@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { sendContactAlert, sendLetterRequestAlert, sendLetterRequestRayAlert, sendNewsletterAlert, sendReplyAlert, sendReportAlert, sendStoryAlert } from "@/lib/notify";
+import { formatLetterDate, getLetterHistory, LETTER_LIMIT_DAYS, LETTER_ORGS } from "@/lib/letters";
+import { sendContactAlert, sendLetterRequestEmails, sendNewsletterAlert, sendReplyAlert, sendReportAlert, sendStoryAlert } from "@/lib/notify";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -175,37 +176,72 @@ export async function submitContactMessage(formData: FormData): Promise<ActionRe
 }
 
 export async function submitLetterRequest(formData: FormData): Promise<ActionResult> {
+  // Spam trap: a hidden field people never see. Bots that fill it get a
+  // normal-looking success and nothing is sent.
+  if (String(formData.get("website") || "").trim()) return { ok: true };
+
   const supabase = await createClient();
-
-  const full_name = String(formData.get("full_name") || "").trim();
-  const email = String(formData.get("email") || "").trim();
-  const city = String(formData.get("city") || "").trim();
-
-  if (!full_name || !email || !city) {
-    return { ok: false, error: "Please fill in your name, email, and city." };
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user?.email) {
+    return { ok: false, error: "Please log in to send an advocacy email." };
   }
 
-  const note = String(formData.get("note") || "").trim() || null;
-  const hrs = formData.get("send_to_hrs") === "on";
-  const acc = formData.get("send_to_acc") === "on";
-  const aha = formData.get("send_to_aha") === "on";
+  const full_name = String(formData.get("full_name") || "").trim().slice(0, 120);
+  const city = String(formData.get("city") || "").trim().slice(0, 120);
+  // The CC goes to the member's own account email, never a typed-in address.
+  const email = user.email;
+
+  if (!full_name || !city) {
+    return { ok: false, error: "Please fill in your name and city." };
+  }
+
+  const note = String(formData.get("note") || "").trim().slice(0, 2000) || null;
+  const picked = {
+    hrs: formData.get("send_to_hrs") === "on",
+    acc: formData.get("send_to_acc") === "on",
+    aha: formData.get("send_to_aha") === "on",
+  };
+  if (!picked.hrs && !picked.acc && !picked.aha) {
+    return { ok: false, error: "Please choose at least one organization." };
+  }
+
+  const { nextAvailable } = await getLetterHistory(supabase, user.id);
+  const blocked = LETTER_ORGS.filter((o) => picked[o.key] && nextAvailable[o.key]);
+  if (blocked.length) {
+    return {
+      ok: false,
+      error: `You can email each organization once every ${LETTER_LIMIT_DAYS} days. ${blocked
+        .map((o) => `${o.short}: available again ${formatLetterDate(nextAvailable[o.key]!)}`)
+        .join("; ")}.`,
+    };
+  }
 
   const { error } = await supabase.from("letter_requests").insert({
+    user_id: user.id,
     full_name,
     email,
     city,
     note,
-    send_to_hrs: hrs,
-    send_to_acc: acc,
-    send_to_aha: aha,
+    send_to_hrs: picked.hrs,
+    send_to_acc: picked.acc,
+    send_to_aha: picked.aha,
   });
 
-  if (error) return { ok: false, error: error.message };
+  if (error) {
+    if (error.message.includes("LETTER_LIMIT_ORG")) {
+      return { ok: false, error: `You can email each organization once every ${LETTER_LIMIT_DAYS} days.` };
+    }
+    if (error.message.includes("LETTER_LIMIT_SITE")) {
+      return { ok: false, error: "We're getting a lot of requests right now. Please try again in an hour." };
+    }
+    return { ok: false, error: error.message };
+  }
 
-  const letterRequest = { fullName: full_name, email, city, note, hrs, acc, aha };
-  after(() =>
-    Promise.all([sendLetterRequestAlert(letterRequest), sendLetterRequestRayAlert(letterRequest)])
-  );
+  after(() => sendLetterRequestEmails({ fullName: full_name, email, city, note, ...picked }));
+  revalidatePath("/profile");
+  revalidatePath("/contact");
   return { ok: true };
 }
 
