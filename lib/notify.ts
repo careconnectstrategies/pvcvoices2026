@@ -64,9 +64,11 @@ async function sendOwnerEmail(email: {
   text: string;
   html: string;
   replyTo?: string;
+  /** Overrides ALERT_EMAIL for this one email. */
+  to?: string;
 }): Promise<void> {
   const apiKey = process.env.RESEND_API_KEY;
-  const to = process.env.ALERT_EMAIL || process.env.STORY_ALERT_EMAIL;
+  const to = email.to || process.env.ALERT_EMAIL || process.env.STORY_ALERT_EMAIL;
   if (!apiKey || !to) {
     console.warn("Alert skipped: RESEND_API_KEY or ALERT_EMAIL not set.");
     return;
@@ -344,6 +346,56 @@ export async function sendLetterRequestAlert(r: LetterRequestAlert): Promise<voi
 
   await sendOwnerEmail({
     subject: `Letter request: ${r.fullName} (${r.city})`,
+    html,
+    text,
+  });
+}
+
+const RAY_EMAIL = "raymond.dettinger@comcast.net";
+
+/**
+ * Lets Ray know a letter request came in, so he can check that Paige
+ * forwards it from support@pvcvoices.org. Sent alongside, not instead of,
+ * the ready-to-send letter that goes to ALERT_EMAIL.
+ */
+export async function sendLetterRequestRayAlert(r: LetterRequestAlert): Promise<void> {
+  const orgList =
+    (["hrs", "acc", "aha"] as const)
+      .filter((k) => r[k])
+      .map((k) => LETTER_RECIPIENTS[k].label)
+      .join("; ") || "(none selected)";
+
+  const details: [string, string][] = [
+    ["Name", r.fullName],
+    ["Email", r.email],
+    ["City", r.city],
+    ["Send to", orgList],
+    ...(r.note ? ([["Their comments", r.note]] as [string, string][]) : []),
+  ];
+
+  const intro =
+    "someone just submitted the form on the PVC Voices website requesting to send an advocacy email. " +
+    `Check with her to make sure she forwards it using the email address ${LETTER_FROM}.`;
+
+  const text = [
+    `Hi Ray, ${intro} Here's who sent it:`,
+    ``,
+    ...details.map(([k, v]) => `${k}: ${v}`),
+  ].join("\n");
+
+  const html = `
+    <div style="font-family:Arial,sans-serif;max-width:620px;color:#22303F">
+      <p>Hi Ray, ${esc(intro)} Here's who sent it:</p>
+      <div style="background:#EAF2F9;border-radius:8px;padding:14px 16px">
+        ${details
+          .map(([k, v]) => `<p style="margin:0 0 6px;white-space:pre-wrap"><strong>${esc(k)}:</strong> ${esc(v)}</p>`)
+          .join("")}
+      </div>
+    </div>`;
+
+  await sendOwnerEmail({
+    to: RAY_EMAIL,
+    subject: "Paige just received a PVC email request",
     html,
     text,
   });

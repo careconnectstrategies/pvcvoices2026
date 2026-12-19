@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { sendContactAlert, sendLetterRequestAlert, sendNewsletterAlert, sendReplyAlert, sendReportAlert, sendStoryAlert } from "@/lib/notify";
+import { sendContactAlert, sendLetterRequestAlert, sendLetterRequestRayAlert, sendNewsletterAlert, sendReplyAlert, sendReportAlert, sendStoryAlert } from "@/lib/notify";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -202,7 +202,10 @@ export async function submitLetterRequest(formData: FormData): Promise<ActionRes
 
   if (error) return { ok: false, error: error.message };
 
-  after(() => sendLetterRequestAlert({ fullName: full_name, email, city, note, hrs, acc, aha }));
+  const letterRequest = { fullName: full_name, email, city, note, hrs, acc, aha };
+  after(() =>
+    Promise.all([sendLetterRequestAlert(letterRequest), sendLetterRequestRayAlert(letterRequest)])
+  );
   return { ok: true };
 }
 
